@@ -201,11 +201,19 @@ const SEED_EX = [
   ['Barbell Curl','Arms','isolation'],['Dumbbell Curl','Arms','isolation'],['Hammer Curl','Arms','isolation'],
   ['Triceps Pushdown','Arms','isolation'],['Skullcrusher','Arms','isolation'],['Dip','Arms','compound'],
   ['Hanging Leg Raise','Core','isolation'],['Plank','Core','isolation'],['Cable Crunch','Core','isolation'],
+  ['Pec Deck (Butterfly)','Chest','isolation'],['Preacher Curl','Arms','isolation'],['Face Pull','Back','isolation'],
 ];
 
 /* ---------- state ---------- */
 const KEY='ledger.v1';
 let S = load();
+// Ensure new exercises exist for users with existing localStorage data
+;[
+  {name:'Pec Deck (Butterfly)',group:'Chest',type:'isolation'},
+  {name:'Preacher Curl',group:'Arms',type:'isolation'},
+  {name:'Face Pull',group:'Back',type:'isolation'},
+].forEach(e=>{ if(!S.exercises.find(x=>x.name===e.name)){ S.exercises.push({id:'x'+(S.nextId++), ...e}); } });
+save();
 function blank(){
   return {
     profile:{ sex:'male', age:null, height:null, weight:null, base:'1.375', goal:'hypertrophy', surplus:350 },
@@ -334,21 +342,24 @@ function celebratePR(ex,pr){
    ============================================================ */
 function pick(group,type){ const c=S.exercises.filter(e=>e.group===group && (!type||e.type===type)); return c[0]?c[0].name:null; }
 function buildProgram(goal,days){
-  const strength = goal==='strength';
-  const set=(cmp,iso)=> strength?{c:'4×3–5',i:'3×6–8',rest:'3–5 min'}:{c:'4×8–10',i:'3×12–15',rest:'60–120 s'};
-  const R=set();
-  const E=(name,compound)=>({name, scheme: compound?R.c:R.i});
-  const push=()=>({title:'Push — Chest / Shoulders / Triceps',ex:[E('Bench Press',1),E('Overhead Press',1),E('Incline Bench Press',1),E('Lateral Raise',0),E('Triceps Pushdown',0)]});
-  const pull=()=>({title:'Pull — Back / Biceps',ex:[E('Deadlift',1),E('Barbell Row',1),E('Lat Pulldown',1),E('Rear Delt Fly',0),E('Barbell Curl',0)]});
-  const legs=()=>({title:'Legs',ex:[E('Back Squat',1),E('Romanian Deadlift',1),E('Leg Press',1),E('Leg Curl',0),E('Calf Raise',0)]});
-  const upper=()=>({title:'Upper Body',ex:[E('Bench Press',1),E('Barbell Row',1),E('Overhead Press',1),E('Lat Pulldown',1),E('Barbell Curl',0),E('Triceps Pushdown',0)]});
-  const lower=()=>({title:'Lower Body',ex:[E('Back Squat',1),E('Romanian Deadlift',1),E('Leg Press',1),E('Leg Curl',0),E('Calf Raise',0)]});
-  const full=(n)=>({title:'Full Body '+n,ex:[E('Back Squat',1),E('Bench Press',1),E('Barbell Row',1),E('Overhead Press',1),E('Barbell Curl',0)]});
-  let plan=[];
-  if(days<=3) plan=[full('A'),full('B'),full('C')].slice(0,days);
-  else if(days===4) plan=[upper(),lower(),upper(),lower()];
-  else if(days===5) plan=[push(),pull(),legs(),upper(),lower()];
-  else plan=[push(),pull(),legs(),push(),pull(),legs()];
+  const strength=goal==='strength';
+  const R=strength?{c:'4×3–5',i:'3×6–8',rest:'3–5 min'}:{c:'4×8–10',i:'3×12–15',rest:'60–120 s'};
+  const E=(name,compound)=>({name,scheme:compound?R.c:R.i});
+  const push=()=>({title:'Push — Chest · Shoulders · Triceps',ex:[
+    E('Bench Press',1),
+    E('Dumbbell Shoulder Press',1),
+    E('Pec Deck (Butterfly)',0),
+    E('Lateral Raise',0),
+    E('Triceps Pushdown',0),
+  ]});
+  const pull=()=>({title:'Pull — Back · Biceps',ex:[
+    E('Lat Pulldown',1),
+    E('Seated Cable Row',1),
+    E('Preacher Curl',0),
+    E('Hammer Curl',0),
+    E('Face Pull',0),
+  ]});
+  const plan=Array.from({length:days},(_,i)=>i%2===0?push():pull());
   return {goal,days,rest:R.rest,plan,created:todayKey()};
 }
 
@@ -661,7 +672,7 @@ function programForm(){
   [['hypertrophy','Hypertrophy'],['strength','Strength']].forEach(([k,l])=>{ const b=el('button',{textContent:l,className:goal===k?'on':''}); b.onclick=()=>{goal=k;[...gSeg.children].forEach(c=>c.classList.remove('on'));b.classList.add('on');}; gSeg.appendChild(b); });
   const dLbl=el('div',{className:'mini-lbl',textContent:'DAYS PER WEEK',style:'text-align:left;margin-top:12px'});
   const dSeg=el('div',{className:'seg'});
-  [3,4,5,6].forEach(n=>{ const b=el('button',{textContent:n,className:days===n?'on':''}); b.onclick=()=>{days=n;[...dSeg.children].forEach(c=>c.classList.remove('on'));b.classList.add('on');}; dSeg.appendChild(b); });
+  [2,3,4,5,6].forEach(n=>{ const b=el('button',{textContent:n,className:days===n?'on':''}); b.onclick=()=>{days=n;[...dSeg.children].forEach(c=>c.classList.remove('on'));b.classList.add('on');}; dSeg.appendChild(b); });
   wrap.appendChild(gLbl); wrap.appendChild(gSeg); wrap.appendChild(dLbl); wrap.appendChild(dSeg);
   const gen=el('button',{className:'btn',style:'margin-top:16px',textContent:'Generate program'});
   gen.onclick=()=>{ S.profile.goal=goal; S.program=buildProgram(goal,days); save(); render(); };
